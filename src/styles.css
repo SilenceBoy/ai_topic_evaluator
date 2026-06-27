@@ -185,11 +185,17 @@ button {
   font-weight: 700;
 }
 
-.user-chip img {
+.user-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  object-fit: cover;
+  color: var(--green);
+  background: var(--green-soft);
+  font-size: 14px;
+  font-weight: 850;
   box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--line);
 }
 
@@ -344,7 +350,9 @@ select:focus {
   font-weight: 700;
 }
 
-.field.invalid textarea {
+.field.invalid textarea,
+.field.invalid select,
+.field.invalid .chip-group {
   border-color: var(--coral);
   box-shadow: 0 0 0 4px rgba(217, 93, 66, 0.1);
 }
@@ -407,11 +415,35 @@ select:focus {
   opacity: 0.72;
 }
 
+.form-assist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: -12px;
+}
+
 .estimate {
-  margin: -12px 0 0;
+  margin: 0;
   color: var(--subtle);
-  text-align: center;
+  text-align: right;
   font-size: 13px;
+}
+
+.guess-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 0;
+  padding: 0;
+  color: var(--subtle);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.guess-button:hover {
+  color: var(--green);
 }
 
 .report-pane {

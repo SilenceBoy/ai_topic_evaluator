@@ -1,10 +1,10 @@
 export const initialForm = {
-  topic: "小红书博主如何从 0 到 1 接到第一单？",
-  audience: "小红书新手博主、内容创作者、自由职业者",
-  platform: "小红书",
-  format: "图文教程（步骤拆解 + 案例）",
-  monetization: "品牌合作",
-  notes: "聚焦新手阶段，提供可落地的执行步骤和话术模板，帮助快速建立商业信任。",
+  topic: "",
+  audience: "",
+  platform: "",
+  format: "",
+  monetization: "",
+  notes: "",
 };
 
 export const sampleReport = {

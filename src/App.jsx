@@ -29,12 +29,38 @@ const metricNames = ["受众明确度", "痛点强度", "传播潜力", "转化�
 const monetizationOptions = ["品牌合作", "知识付费", "带货佣金", "咨询服务"];
 const customValue = "__custom__";
 const unavailableFeatureMessage = "该功能暂未开通，请耐心等待";
+const emptyValidationErrors = {
+  topic: false,
+  audience: false,
+  platform: false,
+  format: false,
+  monetization: false,
+};
 
 const selectFields = {
   audience: ["小红书新手博主、内容创作者、自由职业者", "公众号作者、知识付费创业者", "短视频创作者、个人 IP 操盘手", "咨询师、教练、轻服务创业者"],
   platform: ["小红书", "公众号", "视频号", "抖音"],
   format: ["图文教程（步骤拆解 + 案例）", "短视频脚本（痛点开场 + 方法）", "长文指南（系统框架 + 清单）", "直播主题（诊断 + 互动答疑）"],
 };
+
+const guessCases = [
+  {
+    topic: "小红书新人如何用 7 天完成账号定位？",
+    audience: "小红书新手博主、内容创作者、自由职业者",
+    platform: "小红书",
+    format: "图文教程（步骤拆解 + 案例）",
+    monetization: "知识付费",
+    notes: "适合用定位模板、账号拆解和行动清单承接转化。",
+  },
+  {
+    topic: "AI 写真馆如何把体验课做成复购入口？",
+    audience: "AI 写真工作室主理人",
+    platform: "即刻",
+    format: "案例拆解直播",
+    monetization: "私域陪跑",
+    notes: "聚焦获客、体验课转化和私域复购流程。",
+  },
+];
 
 function formatTime(date) {
   const pad = (value) => String(value).padStart(2, "0");
@@ -80,6 +106,25 @@ function isSameInput(left, right) {
   return ["topic", "audience", "platform", "format", "monetization", "notes"].every((field) => left[field] === right[field]);
 }
 
+function getValidationErrors(input) {
+  return {
+    topic: input.topic.trim().length === 0,
+    audience: input.audience.trim().length === 0,
+    platform: input.platform.trim().length === 0,
+    format: input.format.trim().length === 0,
+    monetization: input.monetization.trim().length === 0,
+  };
+}
+
+function hasValidationError(errors) {
+  return Object.values(errors).some(Boolean);
+}
+
+function pickGuessCase() {
+  const index = Math.min(guessCases.length - 1, Math.floor(Math.random() * guessCases.length));
+  return guessCases[index];
+}
+
 function Toast({ message }) {
   return (
     <div className={`toast ${message ? "is-visible" : ""}`} role="status" aria-live="polite">
@@ -104,11 +149,10 @@ export function App() {
   const [savedReports, setSavedReports] = useState(() => loadReportHistory());
   const [draftReport, setDraftReport] = useState(null);
   const [isReportsOpen, setIsReportsOpen] = useState(false);
-  const [showError, setShowError] = useState(false);
+  const [validationErrors, setValidationErrors] = useState(emptyValidationErrors);
   const [toast, setToast] = useState("");
 
   const statusText = isLoading ? "评估中" : "评估完成";
-  const isTopicEmpty = form.topic.trim().length === 0;
   const hasUnsavedPage = !isSaved && (currentReportId !== "sample-report" || !isSameInput(form, initialForm));
   const reportList = draftReport ? [draftReport, ...savedReports] : savedReports;
 
@@ -120,13 +164,18 @@ export function App() {
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
-    if (field === "topic") setShowError(false);
+    if (field in validationErrors && value.trim().length > 0) {
+      setValidationErrors((current) => ({ ...current, [field]: false }));
+    }
   };
 
   const updateSelectField = (field, value) => {
     const isCustom = value === customValue;
     setCustomFields((current) => ({ ...current, [field]: isCustom }));
     setForm((current) => ({ ...current, [field]: isCustom ? "" : value }));
+    if (!isCustom && value) {
+      setValidationErrors((current) => ({ ...current, [field]: false }));
+    }
   };
 
   const useCustomMonetization = () => {
@@ -139,15 +188,55 @@ export function App() {
     updateField("monetization", value);
   };
 
+  const applyGuessValue = (currentForm, currentCustomFields, field, value) => {
+    if (currentForm[field]?.trim()) {
+      return {
+        form: currentForm,
+        customFields: currentCustomFields,
+      };
+    }
+
+    const nextForm = { ...currentForm, [field]: value };
+    let isCustom = false;
+    if (field === "monetization") {
+      isCustom = !monetizationOptions.includes(value);
+    } else if (field in selectFields) {
+      isCustom = !selectFields[field].includes(value);
+    }
+
+    return {
+      form: nextForm,
+      customFields: field in currentCustomFields ? { ...currentCustomFields, [field]: isCustom } : currentCustomFields,
+    };
+  };
+
+  const guessInput = () => {
+    const guess = pickGuessCase();
+    let nextForm = form;
+    let nextCustomFields = customFields;
+
+    ["topic", "audience", "platform", "format", "monetization", "notes"].forEach((field) => {
+      const result = applyGuessValue(nextForm, nextCustomFields, field, guess[field]);
+      nextForm = result.form;
+      nextCustomFields = result.customFields;
+    });
+
+    setForm(nextForm);
+    setCustomFields(nextCustomFields);
+    setValidationErrors(getValidationErrors(nextForm));
+    toastApi("AI 已帮你补全未填写项");
+  };
+
   const showUnavailableFeature = () => {
     toastApi(unavailableFeatureMessage);
   };
 
   const generateReport = async (event) => {
     event.preventDefault();
-    if (isTopicEmpty) {
-      setShowError(true);
-      toastApi("请先输入内容选题标题");
+    const nextValidationErrors = getValidationErrors(form);
+    setValidationErrors(nextValidationErrors);
+    if (hasValidationError(nextValidationErrors)) {
+      toastApi("请补全必填项");
       return;
     }
 
@@ -254,13 +343,16 @@ export function App() {
     const selectValue = customFields[field] ? customValue : form[field];
 
     return (
-      <label className="field">
+      <label className={`field ${validationErrors[field] ? "invalid" : ""}`}>
         <span>
           {label} <b>*</b>
         </span>
         <div className="select-wrap">
           <Icon />
           <select aria-label={label} value={selectValue} onChange={(event) => updateSelectField(field, event.target.value)}>
+            <option value="" disabled>
+              未选择
+            </option>
             {options.map((option) => (
               <option key={option}>{option}</option>
             ))}
@@ -275,6 +367,7 @@ export function App() {
             placeholder={placeholder}
           />
         )}
+        <strong className="field-error">请选择{label}</strong>
       </label>
     );
   };
@@ -307,8 +400,8 @@ export function App() {
             <Clock3 />
           </button>
           <button className="user-chip" type="button" onClick={showUnavailableFeature}>
-            <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=96&q=80" alt="用户头像" />
-            <span>林小墨</span>
+            <span className="user-avatar" aria-hidden="true">B</span>
+            <span>Bin哥</span>
             <ChevronDown />
           </button>
         </div>
@@ -323,7 +416,7 @@ export function App() {
           </div>
 
           <form onSubmit={generateReport} noValidate>
-            <label className={`field ${showError ? "invalid" : ""}`}>
+            <label className={`field ${validationErrors.topic ? "invalid" : ""}`}>
               <span>
                 内容选题标题 <b>*</b>
               </span>
@@ -343,7 +436,7 @@ export function App() {
 
             {renderCustomSelect({ field: "format", label: "内容形式", icon: NotebookTabs, placeholder: "请输入自定义内容形式" })}
 
-            <fieldset className="field">
+            <fieldset className={`field ${validationErrors.monetization ? "invalid" : ""}`}>
               <legend>
                 变现方式 <b>*</b>
               </legend>
@@ -365,6 +458,7 @@ export function App() {
                   placeholder="请输入自定义变现方式"
                 />
               )}
+              <strong className="field-error">请选择变现方式</strong>
             </fieldset>
 
             <label className="field">
@@ -384,7 +478,13 @@ export function App() {
               <FlaskConical />
               <span>{isLoading ? "正在评估..." : "生成评估报告"}</span>
             </button>
-            <p className="estimate">预计需要 10-20 秒</p>
+            <div className="form-assist-row">
+              <button className="guess-button" type="button" onClick={guessInput}>
+                <Sparkles />
+                AI猜一猜
+              </button>
+              <p className="estimate">预计需要 10-20 秒</p>
+            </div>
           </form>
         </aside>
 

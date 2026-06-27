@@ -14,12 +14,11 @@ describe("App characterization", () => {
   test("shows validation message when topic is empty", () => {
     render(<App />);
 
-    const topicInput = screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？");
-    fireEvent.change(topicInput, { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
 
     expect(screen.getByText("请输入内容选题标题")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("请先输入内容选题标题");
+    expect(screen.getByText("请选择目标人群")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("请补全必填项");
   });
 
   test("toggles the saved state", () => {

@@ -27,6 +27,18 @@ function readBlobAsText(blob) {
   });
 }
 
+function fillRequiredForm(topic = "小红书博主如何从 0 到 1 接到第一单？") {
+  fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: topic } });
+  fillRequiredOptions();
+}
+
+function fillRequiredOptions() {
+  fireEvent.change(screen.getByLabelText("目标人群"), { target: { value: "小红书新手博主、内容创作者、自由职业者" } });
+  fireEvent.change(screen.getByLabelText("平台"), { target: { value: "小红书" } });
+  fireEvent.change(screen.getByLabelText("内容形式"), { target: { value: "图文教程（步骤拆解 + 案例）" } });
+  fireEvent.click(screen.getByRole("button", { name: "品牌合作" }));
+}
+
 describe("App API integration", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -40,6 +52,7 @@ describe("App API integration", () => {
     });
 
     render(<App />);
+    fillRequiredForm();
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
 
     expect(screen.getByText("AI 正在生成结构化评估报告")).toBeInTheDocument();
@@ -56,6 +69,7 @@ describe("App API integration", () => {
     });
 
     render(<App />);
+    fillRequiredForm();
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
 
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("DeepSeek 请求失败"));
@@ -69,6 +83,7 @@ describe("App API integration", () => {
     });
 
     render(<App />);
+    fillRequiredForm();
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
     await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
 
@@ -85,6 +100,7 @@ describe("App API integration", () => {
     });
 
     render(<App />);
+    fillRequiredForm();
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
     await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "保存报告" }));
@@ -133,6 +149,7 @@ describe("App API integration", () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
     render(<App />);
+    fillRequiredForm();
     fireEvent.click(screen.getByRole("button", { name: "导出报告" }));
 
     return readBlobAsText(exportedBlob).then((markdown) => {
@@ -236,6 +253,7 @@ describe("App API integration", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "关闭我的报告" }));
     fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "第二份未保存报告" } });
+    fillRequiredOptions();
     fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
     await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
 
@@ -254,6 +272,7 @@ describe("App API integration", () => {
     });
 
     render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "AI 写真工作室如何做私域转化？" } });
 
     fireEvent.change(screen.getByLabelText("目标人群"), { target: { value: "__custom__" } });
     fireEvent.change(screen.getByPlaceholderText("请输入自定义目标人群"), { target: { value: "AI 写真工作室主理人" } });
@@ -275,6 +294,71 @@ describe("App API integration", () => {
       format: "案例拆解直播",
       monetization: "私域陪跑",
     });
+  });
+
+  test("starts with empty input fields", () => {
+    render(<App />);
+
+    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("");
+    expect(screen.getByLabelText("目标人群")).toHaveValue("");
+    expect(screen.getByLabelText("平台")).toHaveValue("");
+    expect(screen.getByLabelText("内容形式")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "已保存" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "品牌合作" })).not.toHaveClass("active");
+  });
+
+  test("validates all required fields before generating a report", () => {
+    global.fetch = vi.fn();
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("请输入内容选题标题")).toBeInTheDocument();
+    expect(screen.getByText("请选择目标人群")).toBeInTheDocument();
+    expect(screen.getByText("请选择平台")).toBeInTheDocument();
+    expect(screen.getByText("请选择内容形式")).toBeInTheDocument();
+    expect(screen.getByText("请选择变现方式")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("请补全必填项");
+  });
+
+  test("shows Bin user with a letter avatar", () => {
+    render(<App />);
+
+    expect(screen.getByRole("button", { name: /Bin哥/ })).toBeInTheDocument();
+    expect(screen.getByText("B")).toBeInTheDocument();
+    expect(screen.queryByAltText("用户头像")).not.toBeInTheDocument();
+  });
+
+  test("AI guess fills blank inputs with selectable values", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "AI猜一猜" }));
+
+    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("小红书新人如何用 7 天完成账号定位？");
+    expect(screen.getByLabelText("目标人群")).toHaveValue("小红书新手博主、内容创作者、自由职业者");
+    expect(screen.getByLabelText("平台")).toHaveValue("小红书");
+    expect(screen.getByLabelText("内容形式")).toHaveValue("图文教程（步骤拆解 + 案例）");
+    expect(screen.getByRole("button", { name: "知识付费" })).toHaveClass("active");
+
+    random.mockRestore();
+  });
+
+  test("AI guess uses custom fields for values outside current options and keeps existing input", () => {
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "我已经写好的选题" } });
+    fireEvent.click(screen.getByRole("button", { name: "AI猜一猜" }));
+
+    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("我已经写好的选题");
+    expect(screen.getByPlaceholderText("请输入自定义目标人群")).toHaveValue("AI 写真工作室主理人");
+    expect(screen.getByPlaceholderText("请输入自定义平台")).toHaveValue("即刻");
+    expect(screen.getByPlaceholderText("请输入自定义内容形式")).toHaveValue("案例拆解直播");
+    expect(screen.getByPlaceholderText("请输入自定义变现方式")).toHaveValue("私域陪跑");
+
+    random.mockRestore();
   });
 
   test("shows a waitlist toast for unavailable feature entry points", () => {
