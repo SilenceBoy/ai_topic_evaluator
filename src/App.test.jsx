@@ -1,0 +1,71 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { App } from "./App.jsx";
+import { loadReportHistory } from "./reportStorage.js";
+
+const apiReport = {
+  score: 91,
+  verdict: "值得优先做",
+  level: "高潜力",
+  tags: ["小红书", "知识付费", "快速验证"],
+  summary: "这是来自后端 API 的真实评估摘要。",
+  metrics: [91, 90, 88, 86, 80, 72],
+  titles: ["API 返回标题 1", "API 返回标题 2", "API 返回标题 3"],
+  hook: "API 返回的钩子。",
+  checks: ["检查点 1", "检查点 2", "检查点 3"],
+  paths: [["路径 1", "路径说明 1"]],
+  risks: ["风险 1"],
+  finalSummary: "API 返回的最终总结。",
+};
+
+describe("App API integration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  test("generates a report through the backend API", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ report: apiReport }),
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+
+    expect(screen.getByText("AI 正在生成结构化评估报告")).toBeInTheDocument();
+
+    await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
+    expect(screen.getAllByText("91").length).toBeGreaterThan(0);
+    expect(fetch).toHaveBeenCalledWith("/api/topic-evaluation", expect.any(Object));
+  });
+
+  test("shows API errors and keeps the previous report visible", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: { message: "DeepSeek 请求失败" } }),
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("DeepSeek 请求失败"));
+    expect(screen.getByText("该选题受众较明确，痛点真实，具备较好的传播和变现潜力。建议优先优化标题与开头钩子，把内容从经验分享升级为可复用方法论，并通过案例证明效果。")).toBeInTheDocument();
+  });
+
+  test("saves the current report to localStorage history", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ report: apiReport }),
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+    await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "保存报告" }));
+
+    expect(screen.getByRole("button", { name: "已保存" })).toBeInTheDocument();
+    expect(loadReportHistory()[0].report).toEqual(apiReport);
+  });
+});

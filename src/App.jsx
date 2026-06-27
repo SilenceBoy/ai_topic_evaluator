@@ -21,71 +21,20 @@ import {
   TriangleAlert,
   Users,
 } from "lucide-react";
+import { requestTopicEvaluation } from "./api.js";
+import { saveReportToHistory } from "./reportStorage.js";
+import { initialForm, sampleReport } from "./sampleReport.js";
 
 const metricNames = ["受众明确度", "痛点强度", "传播潜力", "转化潜力", "差异化空间", "执行难度"];
 const monetizationOptions = ["品牌合作", "知识付费", "带货佣金", "咨询服务"];
-
-const initialForm = {
-  topic: "小红书博主如何从 0 到 1 接到第一单？",
-  audience: "小红书新手博主、内容创作者、自由职业者",
-  platform: "小红书",
-  format: "图文教程（步骤拆解 + 案例）",
-  monetization: "品牌合作",
-  notes: "聚焦新手阶段，提供可落地的执行步骤和话术模板，帮助快速建立商业信任。",
-};
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
 
 function formatTime(date) {
   const pad = (value) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function evaluateTopic(form) {
-  const lengthBonus = clamp(form.topic.length - 14, 0, 18);
-  const specificityBonus = /如何|从|到|第|步骤|案例|清单|模板|实操|变现|接单/.test(form.topic) ? 8 : 2;
-  const platformBonus = form.platform === "小红书" ? 6 : form.platform === "公众号" ? 4 : 3;
-  const monetizationBonus = ["咨询服务", "知识付费"].includes(form.monetization) ? 6 : 4;
-  const noteBonus = form.notes.length > 20 ? 4 : 0;
-  const score = clamp(58 + lengthBonus + specificityBonus + platformBonus + monetizationBonus + noteBonus, 62, 93);
-  const metrics = [
-    clamp(score + 3, 68, 94),
-    clamp(score + 4, 70, 96),
-    clamp(score - 4 + platformBonus, 62, 90),
-    clamp(score - 2 + monetizationBonus, 64, 91),
-    clamp(score - 10, 55, 84),
-    clamp(72 - Math.max(0, form.topic.length - 36) / 2, 58, 82),
-  ];
-
-  const verdict = score >= 86 ? "值得优先做" : score >= 72 ? "可优化后做" : "谨慎验证后做";
-  const level = score >= 86 ? "高潜力" : score >= 72 ? "中等偏上" : "需要打磨";
-  const topicTitle = form.topic.replace(/[？?。]/g, "");
-
-  return {
-    score,
-    metrics,
-    verdict,
-    level,
-    tags: [form.platform, form.monetization, form.platform === "小红书" ? "中期见效" : "需持续运营"],
-    summary: `${form.topic} 方向具备清晰用户场景，适合以「具体问题 + 可执行方案」切入。建议继续压缩人群范围，并强化案例、步骤和转化承接。`,
-    titles: [
-      `新手必看｜${topicTitle}的完整流程`,
-      `${form.platform}接单不靠运气：${topicTitle}`,
-      `从 0 到第一笔收入：${form.audience.split("、")[0]}的实操清单`,
-    ],
-    hook: `“我第一个商业机会不是靠粉丝多，而是因为我把这 ${form.format.includes("图文") ? "3" : "5"} 件事做对了。”`,
-    checks: ["制造结果反差，激发好奇", "明确时间与方法，增强可信度", "为后续转化铺垫，提升留存"],
-    paths: [
-      ["建立商业信任", `围绕 ${form.platform} 发布步骤拆解、案例复盘和避坑清单，先输出专业度。`],
-      ["小单切入", `用 ${form.monetization} 作为低门槛承接，降低用户决策压力。`],
-      ["放大收益", "沉淀模板、课程或咨询流程，逐步从单次成交走向复购。"],
-    ],
-    risks: ["同质化内容较多，需要强化个人视角与方法论。", "商业承接不能太早，先用案例和清单建立信任。", "标题若过度承诺，容易降低用户对内容的信任感。"],
-    finalSummary:
-      "该选题受众较明确，痛点真实，具备较好的传播和变现潜力。建议优先优化标题与开头钩子，把内容从经验分享升级为可复用方法论，并通过案例证明效果。",
-  };
+function createReportId() {
+  return globalThis.crypto?.randomUUID?.() ?? `report-${Date.now()}`;
 }
 
 function Toast({ message }) {
@@ -98,8 +47,9 @@ function Toast({ message }) {
 
 export function App() {
   const [form, setForm] = useState(initialForm);
-  const [report, setReport] = useState(() => evaluateTopic(initialForm));
+  const [report, setReport] = useState(sampleReport);
   const [reportTime, setReportTime] = useState("2026-06-28 01:32");
+  const [currentReportId, setCurrentReportId] = useState("sample-report");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [showError, setShowError] = useState(false);
@@ -119,7 +69,7 @@ export function App() {
     if (field === "topic") setShowError(false);
   };
 
-  const generateReport = (event) => {
+  const generateReport = async (event) => {
     event.preventDefault();
     if (isTopicEmpty) {
       setShowError(true);
@@ -128,13 +78,29 @@ export function App() {
     }
 
     setIsLoading(true);
-    window.setTimeout(() => {
-      const nextReport = evaluateTopic(form);
+    try {
+      const nextReport = await requestTopicEvaluation(form);
       setReport(nextReport);
       setReportTime(formatTime(new Date()));
-      setIsLoading(false);
+      setCurrentReportId(createReportId());
+      setIsSaved(false);
       toastApi("评估报告已生成");
-    }, 900);
+    } catch (error) {
+      toastApi(error.message || "评估报告生成失败");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const saveCurrentReport = () => {
+    saveReportToHistory({
+      id: currentReportId,
+      savedAt: formatTime(new Date()),
+      input: form,
+      report,
+    });
+    setIsSaved(true);
+    toastApi("报告已保存到我的报告");
   };
 
   const exportReport = () => {
@@ -323,10 +289,7 @@ export function App() {
               <button
                 className="text-button"
                 type="button"
-                onClick={() => {
-                  setIsSaved((value) => !value);
-                  toastApi(isSaved ? "已取消保存" : "报告已保存到我的报告");
-                }}
+                onClick={saveCurrentReport}
               >
                 {isSaved ? <BookmarkCheck /> : <Bookmark />}
                 {isSaved ? "已保存" : "保存报告"}
