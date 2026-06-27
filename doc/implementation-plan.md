@@ -10,7 +10,7 @@
 - [x] Stage 2：评估报告领域模型与 Prompt 构造
 - [x] Stage 3：DeepSeek 后端 API
 - [x] Stage 4：前端接入真实 API 与本地保存
-- [ ] Stage 5：验收、文档与提交
+- [x] Stage 5：验收、文档与提交
 
 ---
 
@@ -112,11 +112,11 @@
 
 **成功标准**：
 
-- [ ] `npm test` 通过
-- [ ] `npm run build` 通过
-- [ ] `doc/development.md` 说明环境变量、启动命令、测试命令
-- [ ] 未提交 `.env`
-- [ ] git commit 完成
+- [x] `npm test` 通过
+- [x] `npm run build` 通过
+- [x] `doc/development.md` 说明环境变量、启动命令、测试命令
+- [x] 未提交 `.env`
+- [x] git commit 完成
 
 **涉及文件**：
 
@@ -125,7 +125,7 @@
 - `package.json`
 - `package-lock.json`
 
-**状态**：Not Started
+**状态**：Complete
 
 ## 人工设置项
 
