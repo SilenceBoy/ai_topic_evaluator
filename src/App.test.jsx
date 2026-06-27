@@ -199,6 +199,54 @@ describe("App API integration", () => {
     expect(within(dialog).getByText("临时保存")).toBeInTheDocument();
   });
 
+  test("keeps the previous temporary report after opening a saved report", () => {
+    saveReportToHistory({
+      id: "saved-one",
+      savedAt: "2026-06-28 03:26",
+      input: { topic: "已保存报告" },
+      report: apiReport,
+    });
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "最近一次未保存报告" } });
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+
+    const firstDialog = screen.getByRole("dialog", { name: "我的报告" });
+    const savedReportItem = within(firstDialog).getByText("已保存报告").closest("article");
+    fireEvent.click(within(savedReportItem).getByRole("button", { name: "查看" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+
+    const nextDialog = screen.getByRole("dialog", { name: "我的报告" });
+    expect(within(nextDialog).getByText("最近一次未保存报告")).toBeInTheDocument();
+    expect(within(nextDialog).getByText("临时保存")).toBeInTheDocument();
+    expect(within(nextDialog).getByText("已保存报告")).toBeInTheDocument();
+  });
+
+  test("replaces the temporary report when a newer unsaved report is opened in My Reports", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ report: apiReport }),
+    });
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "第一份未保存报告" } });
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+    expect(within(screen.getByRole("dialog", { name: "我的报告" })).getByText("第一份未保存报告")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "关闭我的报告" }));
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "第二份未保存报告" } });
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+    await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+
+    const dialog = screen.getByRole("dialog", { name: "我的报告" });
+    expect(within(dialog).queryByText("第一份未保存报告")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("第二份未保存报告")).toBeInTheDocument();
+    expect(within(dialog).getAllByText("临时保存")).toHaveLength(1);
+  });
+
   test("submits custom values for selectable fields", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

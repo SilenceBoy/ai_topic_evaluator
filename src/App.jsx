@@ -186,7 +186,9 @@ export function App() {
 
   const openSavedReports = () => {
     setSavedReports(loadReportHistory({ fallbackInput: form }));
-    setDraftReport(hasUnsavedPage ? createDraftReport({ form, report, reportTime }) : null);
+    if (hasUnsavedPage) {
+      setDraftReport(createDraftReport({ form, report, reportTime }));
+    }
     setIsReportsOpen(true);
   };
 
