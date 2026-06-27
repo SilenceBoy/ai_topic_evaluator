@@ -27,6 +27,15 @@ const report = {
   finalSummary: "该选题值得优先验证，重点优化标题和转化承接。",
 };
 
+const suggestion = {
+  topic: "小红书新人如何用 7 天完成账号定位？",
+  audience: "小红书新手博主、内容创作者、自由职业者",
+  platform: "小红书",
+  format: "图文教程（步骤拆解 + 案例）",
+  monetization: "知识付费",
+  notes: "适合用定位模板承接转化。",
+};
+
 describe("topic evaluation API", () => {
   test("returns a generated report", async () => {
     const deepSeekClient = { evaluateTopic: vi.fn().mockResolvedValue(report) };
@@ -97,6 +106,66 @@ describe("topic evaluation API", () => {
     expect(response.body.error).toMatchObject({
       code: "MODEL_REPORT_INVALID",
       message: "模型返回结构缺少有效字段: titles",
+    });
+  });
+});
+
+describe("topic suggestion API", () => {
+  test("returns an AI generated input suggestion from partial input", async () => {
+    const deepSeekClient = {
+      suggestTopicInput: vi.fn().mockResolvedValue(suggestion),
+    };
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const app = createApp({ deepSeekClient, logger });
+
+    const response = await request(app).post("/api/topic-suggestion").send({ topic: "  小红书定位  " });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ suggestion });
+    expect(deepSeekClient.suggestTopicInput).toHaveBeenCalledWith({
+      topic: "小红书定位",
+      audience: "",
+      platform: "",
+      format: "",
+      monetization: "",
+      notes: "",
+    });
+    expect(logger.info).toHaveBeenCalledWith("frontend_suggestion_request", expect.objectContaining({ input: expect.objectContaining({ topic: "小红书定位" }) }));
+    expect(logger.info).toHaveBeenCalledWith("frontend_suggestion_response", expect.objectContaining({ suggestion }));
+  });
+
+  test("returns an AI generated input suggestion when input is empty", async () => {
+    const deepSeekClient = {
+      suggestTopicInput: vi.fn().mockResolvedValue(suggestion),
+    };
+    const app = createApp({ deepSeekClient });
+
+    const response = await request(app).post("/api/topic-suggestion").send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ suggestion });
+    expect(deepSeekClient.suggestTopicInput).toHaveBeenCalledWith({
+      topic: "",
+      audience: "",
+      platform: "",
+      format: "",
+      monetization: "",
+      notes: "",
+    });
+  });
+
+  test("returns 502 when suggestion model output is invalid", async () => {
+    const deepSeekClient = {
+      suggestTopicInput: vi.fn().mockRejectedValue(new TopicEvaluationError("MODEL_SUGGESTION_INVALID", "模型返回结构缺少有效补全字段: audience")),
+    };
+    const app = createApp({ deepSeekClient });
+
+    const response = await request(app).post("/api/topic-suggestion").send({});
+
+    expect(response.status).toBe(502);
+    expect(response.body.error).toMatchObject({
+      code: "MODEL_SUGGESTION_INVALID",
+      message: "模型返回结构缺少有效补全字段: audience",
     });
   });
 });

@@ -331,34 +331,77 @@ describe("App API integration", () => {
   });
 
   test("AI guess fills blank inputs with selectable values", () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(0);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          suggestion: {
+            topic: "小红书新人如何用 7 天完成账号定位？",
+            audience: "小红书新手博主、内容创作者、自由职业者",
+            platform: "小红书",
+            format: "图文教程（步骤拆解 + 案例）",
+            monetization: "知识付费",
+            notes: "适合用定位模板承接转化。",
+          },
+        }),
+    });
 
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "AI猜一猜" }));
 
-    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("小红书新人如何用 7 天完成账号定位？");
-    expect(screen.getByLabelText("目标人群")).toHaveValue("小红书新手博主、内容创作者、自由职业者");
-    expect(screen.getByLabelText("平台")).toHaveValue("小红书");
-    expect(screen.getByLabelText("内容形式")).toHaveValue("图文教程（步骤拆解 + 案例）");
-    expect(screen.getByRole("button", { name: "知识付费" })).toHaveClass("active");
-
-    random.mockRestore();
+    return waitFor(() => {
+      expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("小红书新人如何用 7 天完成账号定位？");
+      expect(screen.getByLabelText("目标人群")).toHaveValue("小红书新手博主、内容创作者、自由职业者");
+      expect(screen.getByLabelText("平台")).toHaveValue("小红书");
+      expect(screen.getByLabelText("内容形式")).toHaveValue("图文教程（步骤拆解 + 案例）");
+      expect(screen.getByRole("button", { name: "知识付费" })).toHaveClass("active");
+      expect(fetch).toHaveBeenCalledWith("/api/topic-suggestion", expect.objectContaining({ body: JSON.stringify({ topic: "", audience: "", platform: "", format: "", monetization: "", notes: "" }) }));
+    });
   });
 
-  test("AI guess uses custom fields for values outside current options and keeps existing input", () => {
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.99);
+  test("AI guess uses custom fields for values outside current options and keeps existing input", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          suggestion: {
+            topic: "AI 写真馆如何把体验课做成复购入口？",
+            audience: "AI 写真工作室主理人",
+            platform: "即刻",
+            format: "案例拆解直播",
+            monetization: "私域陪跑",
+            notes: "聚焦获客、体验课转化和私域复购流程。",
+          },
+        }),
+    });
 
     render(<App />);
     fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "我已经写好的选题" } });
     fireEvent.click(screen.getByRole("button", { name: "AI猜一猜" }));
 
-    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("我已经写好的选题");
-    expect(screen.getByPlaceholderText("请输入自定义目标人群")).toHaveValue("AI 写真工作室主理人");
-    expect(screen.getByPlaceholderText("请输入自定义平台")).toHaveValue("即刻");
-    expect(screen.getByPlaceholderText("请输入自定义内容形式")).toHaveValue("案例拆解直播");
-    expect(screen.getByPlaceholderText("请输入自定义变现方式")).toHaveValue("私域陪跑");
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("我已经写好的选题");
+      expect(screen.getByPlaceholderText("请输入自定义目标人群")).toHaveValue("AI 写真工作室主理人");
+      expect(screen.getByPlaceholderText("请输入自定义平台")).toHaveValue("即刻");
+      expect(screen.getByPlaceholderText("请输入自定义内容形式")).toHaveValue("案例拆解直播");
+      expect(screen.getByPlaceholderText("请输入自定义变现方式")).toHaveValue("私域陪跑");
+    });
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/topic-suggestion",
+      expect.objectContaining({ body: JSON.stringify({ topic: "我已经写好的选题", audience: "", platform: "", format: "", monetization: "", notes: "" }) }),
+    );
+  });
 
-    random.mockRestore();
+  test("AI guess shows a clear error when suggestion API fails", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: { message: "AI 补全失败" } }),
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "AI猜一猜" }));
+
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("AI 补全失败"));
   });
 
   test("shows a waitlist toast for unavailable feature entry points", () => {

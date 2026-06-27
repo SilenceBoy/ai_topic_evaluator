@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
   buildEvaluationPrompt,
+  buildSuggestionPrompt,
   parseEvaluationResponse,
+  parseSuggestionResponse,
+  validateSuggestionInput,
   validateTopicInput,
 } from "./topicEvaluation.js";
 import { topicEvaluationPromptConfig } from "./prompts/topicEvaluationPrompt.js";
@@ -84,5 +87,44 @@ describe("topic evaluation domain", () => {
 
   test("returns a diagnostic error when model report misses required fields", () => {
     expect(() => parseEvaluationResponse(JSON.stringify({ ...validReport, titles: [] }))).toThrow("模型返回结构缺少有效字段: titles");
+  });
+
+  test("normalizes partial suggestion input without requiring fields", () => {
+    expect(validateSuggestionInput({ topic: "  小红书定位  " })).toEqual({
+      topic: "小红书定位",
+      audience: "",
+      platform: "",
+      format: "",
+      monetization: "",
+      notes: "",
+    });
+  });
+
+  test("builds a suggestion prompt that accepts empty input and asks for complete fields", () => {
+    const prompt = buildSuggestionPrompt({ topic: "小红书定位" });
+
+    expect(prompt).toContain("小红书定位");
+    expect(prompt).toContain("目标人群");
+    expect(prompt).toContain("内容形式");
+    expect(prompt).toContain("只返回 JSON");
+    expect(prompt).toContain("topic");
+    expect(prompt).toContain("monetization");
+  });
+
+  test("parses a valid model JSON suggestion", () => {
+    const suggestion = {
+      topic: "小红书新人如何用 7 天完成账号定位？",
+      audience: "小红书新手博主、内容创作者、自由职业者",
+      platform: "小红书",
+      format: "图文教程（步骤拆解 + 案例）",
+      monetization: "知识付费",
+      notes: "适合用定位模板承接转化。",
+    };
+
+    expect(parseSuggestionResponse(JSON.stringify(suggestion))).toEqual(suggestion);
+  });
+
+  test("returns a diagnostic error when model suggestion misses required fields", () => {
+    expect(() => parseSuggestionResponse(JSON.stringify({ topic: "只有标题" }))).toThrow("模型返回结构缺少有效补全字段");
   });
 });

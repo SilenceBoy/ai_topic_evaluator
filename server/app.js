@@ -1,7 +1,7 @@
 import express from "express";
 import { createDeepSeekClient } from "./deepseekClient.js";
 import { noopLogger } from "./logger.js";
-import { TopicEvaluationError, validateTopicInput } from "./topicEvaluation.js";
+import { TopicEvaluationError, validateSuggestionInput, validateTopicInput } from "./topicEvaluation.js";
 
 export function createApp({ deepSeekClient, env = process.env, staticDir, logger = noopLogger } = {}) {
   const app = express();
@@ -20,6 +20,23 @@ export function createApp({ deepSeekClient, env = process.env, staticDir, logger
     } catch (error) {
       const { status, body } = toHttpError(error);
       logger.error("frontend_error", { status, error: body.error });
+      response.status(status).json(body);
+    }
+  });
+
+  app.post("/api/topic-suggestion", async (request, response) => {
+    try {
+      const input = validateSuggestionInput(request.body);
+      logger.info("frontend_suggestion_request", { input });
+
+      const client = deepSeekClient ?? getConfiguredClient(env, logger);
+      const suggestion = await client.suggestTopicInput(input);
+
+      logger.info("frontend_suggestion_response", { suggestion });
+      response.json({ suggestion });
+    } catch (error) {
+      const { status, body } = toHttpError(error);
+      logger.error("frontend_suggestion_error", { status, error: body.error });
       response.status(status).json(body);
     }
   });

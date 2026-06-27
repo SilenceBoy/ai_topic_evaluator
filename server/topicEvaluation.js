@@ -1,4 +1,5 @@
 import { topicEvaluationPromptConfig } from "./prompts/topicEvaluationPrompt.js";
+import { topicSuggestionPromptConfig } from "./prompts/topicSuggestionPrompt.js";
 
 export class TopicEvaluationError extends Error {
   constructor(code, message, details = {}) {
@@ -10,6 +11,7 @@ export class TopicEvaluationError extends Error {
 }
 
 const requiredInputFields = ["topic", "audience", "platform", "format", "monetization"];
+const suggestionFields = ["topic", "audience", "platform", "format", "monetization", "notes"];
 
 const requiredReportFields = [
   "score",
@@ -49,6 +51,17 @@ export function validateTopicInput(input = {}) {
   return normalized;
 }
 
+export function validateSuggestionInput(input = {}) {
+  return {
+    topic: String(input.topic ?? "").trim(),
+    audience: String(input.audience ?? "").trim(),
+    platform: String(input.platform ?? "").trim(),
+    format: String(input.format ?? "").trim(),
+    monetization: String(input.monetization ?? "").trim(),
+    notes: String(input.notes ?? "").trim(),
+  };
+}
+
 export function buildEvaluationPrompt(input) {
   const topic = validateTopicInput(input);
   const config = topicEvaluationPromptConfig;
@@ -72,6 +85,29 @@ export function buildEvaluationPrompt(input) {
   ].join("\n");
 }
 
+export function buildSuggestionPrompt(input = {}) {
+  const normalized = validateSuggestionInput(input);
+  const config = topicSuggestionPromptConfig;
+
+  return [
+    config.roleInstruction,
+    "",
+    "补全规则：",
+    ...config.fallbackGuidance.map((item) => `- ${item}`),
+    "",
+    "用户已填写的信息：",
+    `- 内容选题标题：${normalized.topic || "未填写"}`,
+    `- 目标人群：${normalized.audience || "未填写"}`,
+    `- 平台：${normalized.platform || "未填写"}`,
+    `- 内容形式：${normalized.format || "未填写"}`,
+    `- 变现方式：${normalized.monetization || "未填写"}`,
+    `- 补充说明：${normalized.notes || "未填写"}`,
+    "",
+    config.outputInstruction,
+    JSON.stringify(config.outputSchema, null, 2),
+  ].join("\n");
+}
+
 export function parseEvaluationResponse(raw) {
   const text = typeof raw === "string" ? raw : JSON.stringify(raw);
   let parsed;
@@ -83,6 +119,31 @@ export function parseEvaluationResponse(raw) {
   }
 
   return validateReportShape(parsed);
+}
+
+export function parseSuggestionResponse(raw) {
+  const text = typeof raw === "string" ? raw : JSON.stringify(raw);
+  let parsed;
+
+  try {
+    parsed = JSON.parse(stripJsonFence(text));
+  } catch (error) {
+    throw new TopicEvaluationError("MODEL_JSON_INVALID", "模型返回不是合法 JSON", { cause: error.message });
+  }
+
+  const missing = suggestionFields.filter((field) => typeof parsed?.[field] !== "string" || parsed[field].trim().length === 0);
+  if (missing.length > 0) {
+    throw new TopicEvaluationError("MODEL_SUGGESTION_INVALID", `模型返回结构缺少有效补全字段: ${missing.join(", ")}`, { missing });
+  }
+
+  return {
+    topic: parsed.topic.trim(),
+    audience: parsed.audience.trim(),
+    platform: parsed.platform.trim(),
+    format: parsed.format.trim(),
+    monetization: parsed.monetization.trim(),
+    notes: parsed.notes.trim(),
+  };
 }
 
 export function validateReportShape(report) {

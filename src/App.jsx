@@ -21,7 +21,7 @@ import {
   TriangleAlert,
   Users,
 } from "lucide-react";
-import { requestTopicEvaluation } from "./api.js";
+import { requestTopicEvaluation, requestTopicSuggestion } from "./api.js";
 import { deleteReportFromHistory, loadReportHistory, saveReportToHistory } from "./reportStorage.js";
 import { initialForm, sampleReport } from "./sampleReport.js";
 
@@ -42,25 +42,6 @@ const selectFields = {
   platform: ["小红书", "公众号", "视频号", "抖音"],
   format: ["图文教程（步骤拆解 + 案例）", "短视频脚本（痛点开场 + 方法）", "长文指南（系统框架 + 清单）", "直播主题（诊断 + 互动答疑）"],
 };
-
-const guessCases = [
-  {
-    topic: "小红书新人如何用 7 天完成账号定位？",
-    audience: "小红书新手博主、内容创作者、自由职业者",
-    platform: "小红书",
-    format: "图文教程（步骤拆解 + 案例）",
-    monetization: "知识付费",
-    notes: "适合用定位模板、账号拆解和行动清单承接转化。",
-  },
-  {
-    topic: "AI 写真馆如何把体验课做成复购入口？",
-    audience: "AI 写真工作室主理人",
-    platform: "即刻",
-    format: "案例拆解直播",
-    monetization: "私域陪跑",
-    notes: "聚焦获客、体验课转化和私域复购流程。",
-  },
-];
 
 function formatTime(date) {
   const pad = (value) => String(value).padStart(2, "0");
@@ -120,11 +101,6 @@ function hasValidationError(errors) {
   return Object.values(errors).some(Boolean);
 }
 
-function pickGuessCase() {
-  const index = Math.min(guessCases.length - 1, Math.floor(Math.random() * guessCases.length));
-  return guessCases[index];
-}
-
 function Toast({ message }) {
   return (
     <div className={`toast ${message ? "is-visible" : ""}`} role="status" aria-live="polite">
@@ -145,6 +121,7 @@ export function App() {
   const [reportTime, setReportTime] = useState("2026-06-28 01:32");
   const [currentReportId, setCurrentReportId] = useState("sample-report");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGuessing, setIsGuessing] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [savedReports, setSavedReports] = useState(() => loadReportHistory());
   const [draftReport, setDraftReport] = useState(null);
@@ -210,8 +187,17 @@ export function App() {
     };
   };
 
-  const guessInput = () => {
-    const guess = pickGuessCase();
+  const guessInput = async () => {
+    setIsGuessing(true);
+    let guess;
+    try {
+      guess = await requestTopicSuggestion(form);
+    } catch (error) {
+      toastApi(error.message || "AI 补全失败");
+      setIsGuessing(false);
+      return;
+    }
+
     let nextForm = form;
     let nextCustomFields = customFields;
 
@@ -225,6 +211,7 @@ export function App() {
     setCustomFields(nextCustomFields);
     setValidationErrors(getValidationErrors(nextForm));
     toastApi("AI 已帮你补全未填写项");
+    setIsGuessing(false);
   };
 
   const showUnavailableFeature = () => {
@@ -479,9 +466,9 @@ export function App() {
               <span>{isLoading ? "正在评估..." : "生成评估报告"}</span>
             </button>
             <div className="form-assist-row">
-              <button className="guess-button" type="button" onClick={guessInput}>
+              <button className="guess-button" type="button" onClick={guessInput} disabled={isGuessing}>
                 <Sparkles />
-                AI猜一猜
+                {isGuessing ? "AI思考中" : "AI猜一猜"}
               </button>
               <p className="estimate">预计需要 10-20 秒</p>
             </div>

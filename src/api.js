@@ -17,3 +17,23 @@ export async function requestTopicEvaluation(input) {
 
   return data.report;
 }
+
+export async function requestTopicSuggestion(input) {
+  const response = await fetch("/api/topic-suggestion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "AI 补全失败");
+  }
+
+  if (!data?.suggestion) {
+    throw new Error("后端未返回补全建议");
+  }
+
+  return data.suggestion;
+}
