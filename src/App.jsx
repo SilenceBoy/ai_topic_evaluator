@@ -83,6 +83,17 @@ function formatInputLines(input) {
   ];
 }
 
+function buildExportFileName(topic) {
+  const safeTitle = topic
+    .trim()
+    .replace(/[\\/:*?"<>|？]+/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+
+  return `${safeTitle || "topic-evaluation-report"}.md`;
+}
+
 function isSameInput(left, right) {
   return ["topic", "audience", "platform", "format", "monetization", "notes"].every((field) => left[field] === right[field]);
 }
@@ -310,7 +321,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "topic-evaluation-report.md";
+    link.download = buildExportFileName(form.topic);
     link.click();
     URL.revokeObjectURL(url);
     toastApi("Markdown 报告已导出");

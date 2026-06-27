@@ -141,24 +141,28 @@ describe("App API integration", () => {
 
   test("exports markdown with input content", () => {
     let exportedBlob;
+    let anchor;
     const createObjectURL = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
       exportedBlob = blob;
       return "blob:topic-report";
     });
     const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function clickAnchor() {
+      anchor = this;
+    });
 
     render(<App />);
-    fillRequiredForm();
+    fillRequiredForm("AI 写真/体验课 如何转化？");
     fireEvent.click(screen.getByRole("button", { name: "导出报告" }));
 
     return readBlobAsText(exportedBlob).then((markdown) => {
       expect(markdown).toContain("## 输入内容");
-      expect(markdown).toContain("内容选题标题：小红书博主如何从 0 到 1 接到第一单？");
+      expect(markdown).toContain("内容选题标题：AI 写真/体验课 如何转化？");
       expect(markdown).toContain("目标人群：小红书新手博主、内容创作者、自由职业者");
       expect(markdown).toContain("平台：小红书");
       expect(markdown).toContain("内容形式：图文教程（步骤拆解 + 案例）");
       expect(markdown).toContain("变现方式：品牌合作");
+      expect(anchor.download).toBe("AI-写真-体验课-如何转化.md");
 
       click.mockRestore();
       createObjectURL.mockRestore();
