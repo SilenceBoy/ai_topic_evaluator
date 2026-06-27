@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App.jsx";
 import { loadReportHistory } from "./reportStorage.js";
@@ -67,6 +67,25 @@ describe("App API integration", () => {
 
     expect(screen.getByRole("button", { name: "已保存" })).toBeInTheDocument();
     expect(loadReportHistory()[0].report).toEqual(apiReport);
+  });
+
+  test("opens saved reports from the My Reports navigation item", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ report: apiReport }),
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+    await waitFor(() => expect(screen.getByText("这是来自后端 API 的真实评估摘要。")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "保存报告" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+
+    const dialog = screen.getByRole("dialog", { name: "我的报告" });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByText("小红书博主如何从 0 到 1 接到第一单？")).toBeInTheDocument();
+    expect(within(dialog).getByText("91 分")).toBeInTheDocument();
   });
 
   test("submits custom values for selectable fields", async () => {

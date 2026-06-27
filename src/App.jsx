@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { requestTopicEvaluation } from "./api.js";
-import { saveReportToHistory } from "./reportStorage.js";
+import { loadReportHistory, saveReportToHistory } from "./reportStorage.js";
 import { initialForm, sampleReport } from "./sampleReport.js";
 
 const metricNames = ["受众明确度", "痛点强度", "传播潜力", "转化潜力", "差异化空间", "执行难度"];
@@ -66,6 +66,8 @@ export function App() {
   const [currentReportId, setCurrentReportId] = useState("sample-report");
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [savedReports, setSavedReports] = useState(() => loadReportHistory());
+  const [isReportsOpen, setIsReportsOpen] = useState(false);
   const [showError, setShowError] = useState(false);
   const [toast, setToast] = useState("");
 
@@ -127,14 +129,30 @@ export function App() {
   };
 
   const saveCurrentReport = () => {
-    saveReportToHistory({
+    const nextHistory = saveReportToHistory({
       id: currentReportId,
       savedAt: formatTime(new Date()),
       input: form,
       report,
     });
+    setSavedReports(nextHistory);
     setIsSaved(true);
     toastApi("报告已保存到我的报告");
+  };
+
+  const openSavedReports = () => {
+    setSavedReports(loadReportHistory());
+    setIsReportsOpen(true);
+  };
+
+  const restoreSavedReport = (item) => {
+    setForm(item.input);
+    setReport(item.report);
+    setReportTime(item.savedAt);
+    setCurrentReportId(item.id);
+    setIsSaved(true);
+    setIsReportsOpen(false);
+    toastApi("已打开保存的报告");
   };
 
   const exportReport = () => {
@@ -214,7 +232,7 @@ export function App() {
 
         <nav className="nav-tabs" aria-label="主导航">
           {["评估器", "选题库", "案例库", "变现指南", "我的报告"].map((item, index) => (
-            <button className={`nav-tab ${index === 0 ? "active" : ""}`} type="button" key={item} onClick={index === 0 ? undefined : showUnavailableFeature}>
+            <button className={`nav-tab ${index === 0 ? "active" : ""}`} type="button" key={item} onClick={item === "我的报告" ? openSavedReports : index === 0 ? undefined : showUnavailableFeature}>
               {item}
             </button>
           ))}
@@ -484,6 +502,44 @@ export function App() {
           </div>
         </section>
       </main>
+
+      {isReportsOpen && (
+        <div className="modal-backdrop">
+          <section className="saved-reports-dialog" role="dialog" aria-modal="true" aria-label="我的报告">
+            <div className="saved-reports-header">
+              <div>
+                <p className="eyebrow">Saved Reports</p>
+                <h2>我的报告</h2>
+              </div>
+              <button className="icon-button" type="button" aria-label="关闭我的报告" onClick={() => setIsReportsOpen(false)}>
+                ×
+              </button>
+            </div>
+
+            {savedReports.length === 0 ? (
+              <div className="empty-reports">
+                <strong>还没有保存的报告</strong>
+                <p>生成评估报告后点击「保存报告」，这里会显示你的历史记录。</p>
+              </div>
+            ) : (
+              <div className="saved-report-list">
+                {savedReports.map((item) => (
+                  <article className="saved-report-item" key={item.id}>
+                    <div>
+                      <strong>{item.input.topic}</strong>
+                      <p>{item.savedAt} · {item.report.verdict}</p>
+                    </div>
+                    <span>{item.report.score} 分</span>
+                    <button className="text-button" type="button" onClick={() => restoreSavedReport(item)}>
+                      查看
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
 
       <Toast message={toast} />
     </div>
