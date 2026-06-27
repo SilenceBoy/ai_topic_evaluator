@@ -36,7 +36,7 @@
 
 ## 相关信息
 
-- 修复提交：63f7751
+- 修复提交：8bda01b
 - 关联文件：
   - `src/App.jsx`
   - `src/App.test.jsx`
