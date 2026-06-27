@@ -177,6 +177,9 @@ button {
   display: flex;
   align-items: center;
   gap: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
   color: #282c28;
   font-size: 14px;
   font-weight: 700;
@@ -259,6 +262,7 @@ form {
 }
 
 textarea,
+input,
 select {
   width: 100%;
   border: 1px solid var(--line-strong);
@@ -285,9 +289,15 @@ select {
 }
 
 textarea:focus,
+input:focus,
 select:focus {
   border-color: rgba(8, 121, 68, 0.65);
   box-shadow: 0 0 0 4px rgba(8, 121, 68, 0.08);
+}
+
+.custom-input {
+  height: 44px;
+  padding: 0 14px;
 }
 
 .field small {

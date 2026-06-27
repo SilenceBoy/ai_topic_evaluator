@@ -68,4 +68,47 @@ describe("App API integration", () => {
     expect(screen.getByRole("button", { name: "已保存" })).toBeInTheDocument();
     expect(loadReportHistory()[0].report).toEqual(apiReport);
   });
+
+  test("submits custom values for selectable fields", async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ report: apiReport }),
+    });
+
+    render(<App />);
+
+    fireEvent.change(screen.getByLabelText("目标人群"), { target: { value: "__custom__" } });
+    fireEvent.change(screen.getByPlaceholderText("请输入自定义目标人群"), { target: { value: "AI 写真工作室主理人" } });
+    fireEvent.change(screen.getByLabelText("平台"), { target: { value: "__custom__" } });
+    fireEvent.change(screen.getByPlaceholderText("请输入自定义平台"), { target: { value: "即刻" } });
+    fireEvent.change(screen.getByLabelText("内容形式"), { target: { value: "__custom__" } });
+    fireEvent.change(screen.getByPlaceholderText("请输入自定义内容形式"), { target: { value: "案例拆解直播" } });
+    fireEvent.click(screen.getByRole("button", { name: "自定义" }));
+    fireEvent.change(screen.getByPlaceholderText("请输入自定义变现方式"), { target: { value: "私域陪跑" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /生成评估报告/ }));
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    const [, options] = fetch.mock.calls[0];
+
+    expect(JSON.parse(options.body)).toMatchObject({
+      audience: "AI 写真工作室主理人",
+      platform: "即刻",
+      format: "案例拆解直播",
+      monetization: "私域陪跑",
+    });
+  });
+
+  test("shows a waitlist toast for unavailable feature entry points", () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "选题库" }));
+    expect(screen.getByRole("status")).toHaveTextContent("该功能暂未开通，请耐心等待");
+
+    fireEvent.click(screen.getByRole("button", { name: "使用指南" }));
+    expect(screen.getByRole("status")).toHaveTextContent("该功能暂未开通，请耐心等待");
+
+    fireEvent.click(screen.getByRole("button", { name: "更多标题建议" }));
+    expect(screen.getByRole("status")).toHaveTextContent("该功能暂未开通，请耐心等待");
+  });
 });

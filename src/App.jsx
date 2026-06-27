@@ -27,6 +27,14 @@ import { initialForm, sampleReport } from "./sampleReport.js";
 
 const metricNames = ["受众明确度", "痛点强度", "传播潜力", "转化潜力", "差异化空间", "执行难度"];
 const monetizationOptions = ["品牌合作", "知识付费", "带货佣金", "咨询服务"];
+const customValue = "__custom__";
+const unavailableFeatureMessage = "该功能暂未开通，请耐心等待";
+
+const selectFields = {
+  audience: ["小红书新手博主、内容创作者、自由职业者", "公众号作者、知识付费创业者", "短视频创作者、个人 IP 操盘手", "咨询师、教练、轻服务创业者"],
+  platform: ["小红书", "公众号", "视频号", "抖音"],
+  format: ["图文教程（步骤拆解 + 案例）", "短视频脚本（痛点开场 + 方法）", "长文指南（系统框架 + 清单）", "直播主题（诊断 + 互动答疑）"],
+};
 
 function formatTime(date) {
   const pad = (value) => String(value).padStart(2, "0");
@@ -47,6 +55,12 @@ function Toast({ message }) {
 
 export function App() {
   const [form, setForm] = useState(initialForm);
+  const [customFields, setCustomFields] = useState({
+    audience: false,
+    platform: false,
+    format: false,
+    monetization: false,
+  });
   const [report, setReport] = useState(sampleReport);
   const [reportTime, setReportTime] = useState("2026-06-28 01:32");
   const [currentReportId, setCurrentReportId] = useState("sample-report");
@@ -67,6 +81,26 @@ export function App() {
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
     if (field === "topic") setShowError(false);
+  };
+
+  const updateSelectField = (field, value) => {
+    const isCustom = value === customValue;
+    setCustomFields((current) => ({ ...current, [field]: isCustom }));
+    setForm((current) => ({ ...current, [field]: isCustom ? "" : value }));
+  };
+
+  const useCustomMonetization = () => {
+    setCustomFields((current) => ({ ...current, monetization: true }));
+    setForm((current) => ({ ...current, monetization: "" }));
+  };
+
+  const updateMonetization = (value) => {
+    setCustomFields((current) => ({ ...current, monetization: false }));
+    updateField("monetization", value);
+  };
+
+  const showUnavailableFeature = () => {
+    toastApi(unavailableFeatureMessage);
   };
 
   const generateReport = async (event) => {
@@ -137,6 +171,36 @@ export function App() {
     [report.metrics],
   );
 
+  const renderCustomSelect = ({ field, label, icon: Icon, placeholder }) => {
+    const options = selectFields[field];
+    const selectValue = customFields[field] ? customValue : form[field];
+
+    return (
+      <label className="field">
+        <span>
+          {label} <b>*</b>
+        </span>
+        <div className="select-wrap">
+          <Icon />
+          <select aria-label={label} value={selectValue} onChange={(event) => updateSelectField(field, event.target.value)}>
+            {options.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+            <option value={customValue}>自定义</option>
+          </select>
+        </div>
+        {customFields[field] && (
+          <input
+            className="custom-input"
+            value={form[field]}
+            onChange={(event) => updateField(field, event.target.value)}
+            placeholder={placeholder}
+          />
+        )}
+      </label>
+    );
+  };
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -150,25 +214,25 @@ export function App() {
 
         <nav className="nav-tabs" aria-label="主导航">
           {["评估器", "选题库", "案例库", "变现指南", "我的报告"].map((item, index) => (
-            <button className={`nav-tab ${index === 0 ? "active" : ""}`} type="button" key={item}>
+            <button className={`nav-tab ${index === 0 ? "active" : ""}`} type="button" key={item} onClick={index === 0 ? undefined : showUnavailableFeature}>
               {item}
             </button>
           ))}
         </nav>
 
         <div className="header-actions">
-          <button className="ghost-button" type="button" onClick={() => toastApi("先输入具体选题，再补充人群、平台和变现方式，结果会更准")}>
+          <button className="ghost-button" type="button" onClick={showUnavailableFeature}>
             <BookOpen />
             使用指南
           </button>
-          <button className="icon-button" type="button" aria-label="最近记录">
+          <button className="icon-button" type="button" aria-label="最近记录" onClick={showUnavailableFeature}>
             <Clock3 />
           </button>
-          <div className="user-chip">
+          <button className="user-chip" type="button" onClick={showUnavailableFeature}>
             <img src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=96&q=80" alt="用户头像" />
             <span>林小墨</span>
             <ChevronDown />
-          </div>
+          </button>
         </div>
       </header>
 
@@ -195,50 +259,11 @@ export function App() {
               <strong className="field-error">请输入内容选题标题</strong>
             </label>
 
-            <label className="field">
-              <span>
-                目标人群 <b>*</b>
-              </span>
-              <div className="select-wrap">
-                <Users />
-                <select value={form.audience} onChange={(event) => updateField("audience", event.target.value)}>
-                  <option>小红书新手博主、内容创作者、自由职业者</option>
-                  <option>公众号作者、知识付费创业者</option>
-                  <option>短视频创作者、个人 IP 操盘手</option>
-                  <option>咨询师、教练、轻服务创业者</option>
-                </select>
-              </div>
-            </label>
+            {renderCustomSelect({ field: "audience", label: "目标人群", icon: Users, placeholder: "请输入自定义目标人群" })}
 
-            <label className="field">
-              <span>
-                平台 <b>*</b>
-              </span>
-              <div className="select-wrap">
-                <BadgeCheck />
-                <select value={form.platform} onChange={(event) => updateField("platform", event.target.value)}>
-                  <option>小红书</option>
-                  <option>公众号</option>
-                  <option>视频号</option>
-                  <option>抖音</option>
-                </select>
-              </div>
-            </label>
+            {renderCustomSelect({ field: "platform", label: "平台", icon: BadgeCheck, placeholder: "请输入自定义平台" })}
 
-            <label className="field">
-              <span>
-                内容形式 <b>*</b>
-              </span>
-              <div className="select-wrap">
-                <NotebookTabs />
-                <select value={form.format} onChange={(event) => updateField("format", event.target.value)}>
-                  <option>图文教程（步骤拆解 + 案例）</option>
-                  <option>短视频脚本（痛点开场 + 方法）</option>
-                  <option>长文指南（系统框架 + 清单）</option>
-                  <option>直播主题（诊断 + 互动答疑）</option>
-                </select>
-              </div>
-            </label>
+            {renderCustomSelect({ field: "format", label: "内容形式", icon: NotebookTabs, placeholder: "请输入自定义内容形式" })}
 
             <fieldset className="field">
               <legend>
@@ -246,11 +271,22 @@ export function App() {
               </legend>
               <div className="chip-group">
                 {monetizationOptions.map((item) => (
-                  <button className={`choice-chip ${form.monetization === item ? "active" : ""}`} type="button" key={item} onClick={() => updateField("monetization", item)}>
+                  <button className={`choice-chip ${!customFields.monetization && form.monetization === item ? "active" : ""}`} type="button" key={item} onClick={() => updateMonetization(item)}>
                     {item}
                   </button>
                 ))}
+                <button className={`choice-chip ${customFields.monetization ? "active" : ""}`} type="button" onClick={useCustomMonetization}>
+                  自定义
+                </button>
               </div>
+              {customFields.monetization && (
+                <input
+                  className="custom-input"
+                  value={form.monetization}
+                  onChange={(event) => updateField("monetization", event.target.value)}
+                  placeholder="请输入自定义变现方式"
+                />
+              )}
             </fieldset>
 
             <label className="field">
@@ -351,7 +387,7 @@ export function App() {
                     </div>
                   ))}
                 </div>
-                <button className="link-button" type="button">
+                <button className="link-button" type="button" onClick={showUnavailableFeature}>
                   更多标题建议 <ArrowRight />
                 </button>
               </article>
@@ -373,7 +409,7 @@ export function App() {
                     </li>
                   ))}
                 </ul>
-                <button className="link-button" type="button">
+                <button className="link-button" type="button" onClick={showUnavailableFeature}>
                   更多钩子示例 <ArrowRight />
                 </button>
               </article>
@@ -397,7 +433,7 @@ export function App() {
                     </li>
                   ))}
                 </ol>
-                <button className="link-button" type="button">
+                <button className="link-button" type="button" onClick={showUnavailableFeature}>
                   查看完整路径图 <ArrowRight />
                 </button>
               </article>
@@ -418,7 +454,7 @@ export function App() {
                     </div>
                   ))}
                 </div>
-                <button className="link-button danger" type="button">
+                <button className="link-button danger" type="button" onClick={showUnavailableFeature}>
                   查看风险应对建议 <ArrowRight />
                 </button>
               </article>
