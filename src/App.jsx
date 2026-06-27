@@ -22,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { requestTopicEvaluation } from "./api.js";
-import { loadReportHistory, saveReportToHistory } from "./reportStorage.js";
+import { deleteReportFromHistory, loadReportHistory, saveReportToHistory } from "./reportStorage.js";
 import { initialForm, sampleReport } from "./sampleReport.js";
 
 const metricNames = ["受众明确度", "痛点强度", "传播潜力", "转化潜力", "差异化空间", "执行难度"];
@@ -43,6 +43,41 @@ function formatTime(date) {
 
 function createReportId() {
   return globalThis.crypto?.randomUUID?.() ?? `report-${Date.now()}`;
+}
+
+function getCustomFieldState(input) {
+  return {
+    audience: !selectFields.audience.includes(input.audience),
+    platform: !selectFields.platform.includes(input.platform),
+    format: !selectFields.format.includes(input.format),
+    monetization: !monetizationOptions.includes(input.monetization),
+  };
+}
+
+function createDraftReport({ form, report, reportTime }) {
+  return {
+    id: "__draft__",
+    savedAt: "临时保存",
+    input: form,
+    report,
+    reportTime,
+    isDraft: true,
+  };
+}
+
+function formatInputLines(input) {
+  return [
+    `- 内容选题标题：${input.topic}`,
+    `- 目标人群：${input.audience}`,
+    `- 平台：${input.platform}`,
+    `- 内容形式：${input.format}`,
+    `- 变现方式：${input.monetization}`,
+    `- 补充说明：${input.notes?.trim() || "无"}`,
+  ];
+}
+
+function isSameInput(left, right) {
+  return ["topic", "audience", "platform", "format", "monetization", "notes"].every((field) => left[field] === right[field]);
 }
 
 function Toast({ message }) {
@@ -67,12 +102,15 @@ export function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
   const [savedReports, setSavedReports] = useState(() => loadReportHistory());
+  const [draftReport, setDraftReport] = useState(null);
   const [isReportsOpen, setIsReportsOpen] = useState(false);
   const [showError, setShowError] = useState(false);
   const [toast, setToast] = useState("");
 
   const statusText = isLoading ? "评估中" : "评估完成";
   const isTopicEmpty = form.topic.trim().length === 0;
+  const hasUnsavedPage = !isSaved && (currentReportId !== "sample-report" || !isSameInput(form, initialForm));
+  const reportList = draftReport ? [draftReport, ...savedReports] : savedReports;
 
   const toastApi = (message) => {
     setToast(message);
@@ -129,36 +167,56 @@ export function App() {
   };
 
   const saveCurrentReport = () => {
-    const nextHistory = saveReportToHistory({
+    const result = saveReportToHistory({
       id: currentReportId,
       savedAt: formatTime(new Date()),
       input: form,
       report,
     });
-    setSavedReports(nextHistory);
+
+    if (!result.ok) {
+      toastApi("我的报告最多保存 10 个，请先删除后再保存");
+      return;
+    }
+
+    setSavedReports(result.history);
     setIsSaved(true);
     toastApi("报告已保存到我的报告");
   };
 
   const openSavedReports = () => {
-    setSavedReports(loadReportHistory());
+    setSavedReports(loadReportHistory({ fallbackInput: form }));
+    setDraftReport(hasUnsavedPage ? createDraftReport({ form, report, reportTime }) : null);
     setIsReportsOpen(true);
   };
 
   const restoreSavedReport = (item) => {
-    setForm(item.input);
+    const nextInput = { ...initialForm, ...item.input };
+    setForm(nextInput);
+    setCustomFields(getCustomFieldState(nextInput));
     setReport(item.report);
-    setReportTime(item.savedAt);
-    setCurrentReportId(item.id);
-    setIsSaved(true);
+    setReportTime(item.isDraft ? item.reportTime : item.savedAt);
+    setCurrentReportId(item.isDraft ? createReportId() : item.id);
+    setIsSaved(!item.isDraft);
     setIsReportsOpen(false);
-    toastApi("已打开保存的报告");
+    toastApi(item.isDraft ? "已恢复临时保存页面" : "已打开保存的报告");
+  };
+
+  const deleteSavedReport = (id) => {
+    const nextHistory = deleteReportFromHistory(id);
+    setSavedReports(nextHistory);
+    if (id === currentReportId) setIsSaved(false);
+    toastApi("报告已删除");
   };
 
   const exportReport = () => {
     const content = [
       `# ${form.topic} - 选题评估报告`,
       "",
+      "## 输入内容",
+      ...formatInputLines(form),
+      "",
+      "## 评估结果",
       `评分：${report.score}/100`,
       `结论：${report.verdict}`,
       "",
@@ -516,23 +574,33 @@ export function App() {
               </button>
             </div>
 
-            {savedReports.length === 0 ? (
+            {reportList.length === 0 ? (
               <div className="empty-reports">
                 <strong>还没有保存的报告</strong>
                 <p>生成评估报告后点击「保存报告」，这里会显示你的历史记录。</p>
               </div>
             ) : (
               <div className="saved-report-list">
-                {savedReports.map((item) => (
-                  <article className="saved-report-item" key={item.id}>
+                {reportList.map((item) => (
+                  <article className={`saved-report-item ${item.isDraft ? "is-draft" : ""}`} key={item.id}>
                     <div>
-                      <strong>{item.input.topic}</strong>
-                      <p>{item.savedAt} · {item.report.verdict}</p>
+                      <strong>{item.input.topic || "未命名选题"}</strong>
+                      <p>
+                        {item.savedAt} · {item.report.verdict}
+                        {item.isDraft && <span className="draft-badge">临时保存</span>}
+                      </p>
                     </div>
                     <span>{item.report.score} 分</span>
-                    <button className="text-button" type="button" onClick={() => restoreSavedReport(item)}>
-                      查看
-                    </button>
+                    <div className="saved-report-actions">
+                      <button className="text-button" type="button" onClick={() => restoreSavedReport(item)}>
+                        查看
+                      </button>
+                      {!item.isDraft && (
+                        <button className="text-button danger-text-button" type="button" onClick={() => deleteSavedReport(item.id)}>
+                          删除
+                        </button>
+                      )}
+                    </div>
                   </article>
                 ))}
               </div>

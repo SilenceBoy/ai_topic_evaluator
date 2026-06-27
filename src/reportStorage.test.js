@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { loadReportHistory, saveReportToHistory } from "./reportStorage.js";
+import { deleteReportFromHistory, loadReportHistory, MAX_REPORT_HISTORY, saveReportToHistory } from "./reportStorage.js";
 
 const historyItem = {
   id: "report-1",
@@ -31,5 +31,45 @@ describe("reportStorage", () => {
     localStorage.setItem("ai-topic-report-history", "not-json");
 
     expect(loadReportHistory()).toEqual([]);
+  });
+
+  test("does not save a new report when history reaches the limit", () => {
+    for (let index = 0; index < MAX_REPORT_HISTORY; index += 1) {
+      saveReportToHistory({ ...historyItem, id: `report-${index}` });
+    }
+
+    const result = saveReportToHistory({ ...historyItem, id: "report-over-limit" });
+
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe("REPORT_HISTORY_LIMIT_EXCEEDED");
+    expect(loadReportHistory()).toHaveLength(MAX_REPORT_HISTORY);
+  });
+
+  test("updates an existing report even when history reaches the limit", () => {
+    for (let index = 0; index < MAX_REPORT_HISTORY; index += 1) {
+      saveReportToHistory({ ...historyItem, id: `report-${index}` });
+    }
+
+    const result = saveReportToHistory({ ...historyItem, id: "report-0", savedAt: "2026-06-28 03:30" });
+
+    expect(result.ok).toBe(true);
+    expect(loadReportHistory()).toHaveLength(MAX_REPORT_HISTORY);
+    expect(loadReportHistory().find((item) => item.id === "report-0").savedAt).toBe("2026-06-28 03:30");
+  });
+
+  test("deletes a report from history", () => {
+    saveReportToHistory(historyItem);
+
+    expect(deleteReportFromHistory(historyItem.id)).toEqual([]);
+    expect(loadReportHistory()).toEqual([]);
+  });
+
+  test("backfills missing input for legacy history records", () => {
+    localStorage.setItem(
+      "ai-topic-report-history",
+      JSON.stringify([{ id: "legacy", savedAt: "2026-06-28 03:40", report: { score: 70 } }]),
+    );
+
+    expect(loadReportHistory({ fallbackInput: { topic: "默认选题" } })[0].input).toEqual({ topic: "默认选题" });
   });
 });

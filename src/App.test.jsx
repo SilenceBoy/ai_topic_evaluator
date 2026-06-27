@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App.jsx";
-import { loadReportHistory } from "./reportStorage.js";
+import { loadReportHistory, saveReportToHistory } from "./reportStorage.js";
 
 const apiReport = {
   score: 91,
@@ -17,6 +17,15 @@ const apiReport = {
   risks: ["风险 1"],
   finalSummary: "API 返回的最终总结。",
 };
+
+function readBlobAsText(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+}
 
 describe("App API integration", () => {
   beforeEach(() => {
@@ -86,6 +95,108 @@ describe("App API integration", () => {
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByText("小红书博主如何从 0 到 1 接到第一单？")).toBeInTheDocument();
     expect(within(dialog).getByText("91 分")).toBeInTheDocument();
+  });
+
+  test("restores saved report input including custom fields", () => {
+    saveReportToHistory({
+      id: "custom-report",
+      savedAt: "2026-06-28 03:20",
+      input: {
+        topic: "AI 写真套餐如何定价？",
+        audience: "摄影工作室主理人",
+        platform: "即刻",
+        format: "闭门直播",
+        monetization: "私域陪跑",
+        notes: "测试自定义恢复",
+      },
+      report: apiReport,
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+    fireEvent.click(screen.getByRole("button", { name: "查看" }));
+
+    expect(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？")).toHaveValue("AI 写真套餐如何定价？");
+    expect(screen.getByPlaceholderText("请输入自定义目标人群")).toHaveValue("摄影工作室主理人");
+    expect(screen.getByPlaceholderText("请输入自定义平台")).toHaveValue("即刻");
+    expect(screen.getByPlaceholderText("请输入自定义内容形式")).toHaveValue("闭门直播");
+    expect(screen.getByPlaceholderText("请输入自定义变现方式")).toHaveValue("私域陪跑");
+  });
+
+  test("exports markdown with input content", () => {
+    let exportedBlob;
+    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      exportedBlob = blob;
+      return "blob:topic-report";
+    });
+    const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "导出报告" }));
+
+    return readBlobAsText(exportedBlob).then((markdown) => {
+      expect(markdown).toContain("## 输入内容");
+      expect(markdown).toContain("内容选题标题：小红书博主如何从 0 到 1 接到第一单？");
+      expect(markdown).toContain("目标人群：小红书新手博主、内容创作者、自由职业者");
+      expect(markdown).toContain("平台：小红书");
+      expect(markdown).toContain("内容形式：图文教程（步骤拆解 + 案例）");
+      expect(markdown).toContain("变现方式：品牌合作");
+
+      click.mockRestore();
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
+    });
+  });
+
+  test("prevents saving more than ten reports until one is deleted", () => {
+    for (let index = 0; index < 10; index += 1) {
+      saveReportToHistory({
+        id: `existing-${index}`,
+        savedAt: `2026-06-28 03:${String(index).padStart(2, "0")}`,
+        input: { topic: `历史报告 ${index}` },
+        report: { ...apiReport, score: 80 + index },
+      });
+    }
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "保存报告" }));
+
+    expect(screen.getByRole("status")).toHaveTextContent("我的报告最多保存 10 个，请先删除后再保存");
+    expect(loadReportHistory()).toHaveLength(10);
+  });
+
+  test("deletes a saved report from My Reports", () => {
+    saveReportToHistory({
+      id: "delete-me",
+      savedAt: "2026-06-28 03:25",
+      input: { topic: "需要删除的报告" },
+      report: apiReport,
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+    fireEvent.click(screen.getByRole("button", { name: "删除" }));
+
+    expect(loadReportHistory()).toEqual([]);
+    expect(screen.queryByText("需要删除的报告")).not.toBeInTheDocument();
+  });
+
+  test("keeps the current unsaved page as a temporary item before opening another report", () => {
+    saveReportToHistory({
+      id: "saved-one",
+      savedAt: "2026-06-28 03:26",
+      input: { topic: "已保存报告" },
+      report: apiReport,
+    });
+
+    render(<App />);
+    fireEvent.change(screen.getByPlaceholderText("例如：小红书博主如何从 0 到 1 接到第一单？"), { target: { value: "当前未保存页面" } });
+    fireEvent.click(screen.getByRole("button", { name: "我的报告" }));
+
+    const dialog = screen.getByRole("dialog", { name: "我的报告" });
+    expect(within(dialog).getByText("当前未保存页面")).toBeInTheDocument();
+    expect(within(dialog).getByText("临时保存")).toBeInTheDocument();
   });
 
   test("submits custom values for selectable fields", async () => {
