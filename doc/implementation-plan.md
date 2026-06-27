@@ -8,7 +8,7 @@
 
 - [x] Stage 1：测试基础设施与现有行为保护
 - [x] Stage 2：评估报告领域模型与 Prompt 构造
-- [ ] Stage 3：DeepSeek 后端 API
+- [x] Stage 3：DeepSeek 后端 API
 - [ ] Stage 4：前端接入真实 API 与本地保存
 - [ ] Stage 5：验收、文档与提交
 
@@ -77,7 +77,7 @@
 - `server/app.test.js`
 - `.env.example`
 
-**状态**：Not Started
+**状态**：Complete
 
 ---
 

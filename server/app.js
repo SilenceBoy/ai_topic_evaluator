@@ -1,0 +1,63 @@
+import express from "express";
+import { createDeepSeekClient } from "./deepseekClient.js";
+import { TopicEvaluationError, validateTopicInput } from "./topicEvaluation.js";
+
+export function createApp({ deepSeekClient, env = process.env, staticDir } = {}) {
+  const app = express();
+  app.use(express.json({ limit: "64kb" }));
+
+  app.post("/api/topic-evaluation", async (request, response) => {
+    try {
+      const input = validateTopicInput(request.body);
+      const client = deepSeekClient ?? getConfiguredClient(env);
+      const report = await client.evaluateTopic(input);
+
+      response.json({ report });
+    } catch (error) {
+      const { status, body } = toHttpError(error);
+      response.status(status).json(body);
+    }
+  });
+
+  if (staticDir) {
+    app.use(express.static(staticDir));
+  }
+
+  return app;
+}
+
+function getConfiguredClient(env) {
+  if (!env.DEEPSEEK_API_KEY) {
+    throw new TopicEvaluationError("DEEPSEEK_API_KEY_MISSING", "请在 .env 中设置 DEEPSEEK_API_KEY");
+  }
+
+  return createDeepSeekClient({ env });
+}
+
+function toHttpError(error) {
+  if (error instanceof TopicEvaluationError) {
+    if (error.code === "INVALID_INPUT") {
+      return {
+        status: 400,
+        body: { error: { code: error.code, message: error.message, details: error.details } },
+      };
+    }
+
+    if (error.code === "DEEPSEEK_API_KEY_MISSING") {
+      return {
+        status: 500,
+        body: { error: { code: error.code, message: error.message } },
+      };
+    }
+
+    return {
+      status: 502,
+      body: { error: { code: error.code, message: error.message, details: error.details } },
+    };
+  }
+
+  return {
+    status: 500,
+    body: { error: { code: "INTERNAL_ERROR", message: "服务端处理失败" } },
+  };
+}
