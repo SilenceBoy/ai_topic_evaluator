@@ -30,13 +30,16 @@ const report = {
 describe("topic evaluation API", () => {
   test("returns a generated report", async () => {
     const deepSeekClient = { evaluateTopic: vi.fn().mockResolvedValue(report) };
-    const app = createApp({ deepSeekClient });
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const app = createApp({ deepSeekClient, logger });
 
     const response = await request(app).post("/api/topic-evaluation").send({ ...validInput, topic: `  ${validInput.topic}  ` });
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ report });
     expect(deepSeekClient.evaluateTopic).toHaveBeenCalledWith({ ...validInput, topic: validInput.topic });
+    expect(logger.info).toHaveBeenCalledWith("frontend_request", expect.objectContaining({ input: expect.objectContaining({ topic: validInput.topic }) }));
+    expect(logger.info).toHaveBeenCalledWith("frontend_response", expect.objectContaining({ report }));
   });
 
   test("returns 400 for empty topic", async () => {
@@ -69,7 +72,8 @@ describe("topic evaluation API", () => {
     const deepSeekClient = {
       evaluateTopic: vi.fn().mockRejectedValue(new TopicEvaluationError("DEEPSEEK_REQUEST_FAILED", "DeepSeek 请求失败")),
     };
-    const app = createApp({ deepSeekClient });
+    const logger = { info: vi.fn(), error: vi.fn() };
+    const app = createApp({ deepSeekClient, logger });
 
     const response = await request(app).post("/api/topic-evaluation").send(validInput);
 
@@ -78,6 +82,7 @@ describe("topic evaluation API", () => {
       code: "DEEPSEEK_REQUEST_FAILED",
       message: "DeepSeek 请求失败",
     });
+    expect(logger.error).toHaveBeenCalledWith("frontend_error", expect.objectContaining({ error: expect.objectContaining({ code: "DEEPSEEK_REQUEST_FAILED" }) }));
   });
 
   test("returns 502 when model report format is invalid", async () => {

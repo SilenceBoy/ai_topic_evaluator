@@ -3,10 +3,13 @@
 
 # Logs
 *.log
-logs/
+!logs/
+logs/*
+!logs/.gitkeep
 
 # Environment
 .env
+.env*
 .env.*
 !.env.example
 

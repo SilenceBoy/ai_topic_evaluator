@@ -4,6 +4,7 @@ import {
   parseEvaluationResponse,
   validateTopicInput,
 } from "./topicEvaluation.js";
+import { topicEvaluationPromptConfig } from "./prompts/topicEvaluationPrompt.js";
 
 const validInput = {
   topic: "小红书博主如何从 0 到 1 接到第一单？",
@@ -61,6 +62,14 @@ describe("topic evaluation domain", () => {
     expect(prompt).toContain("只返回 JSON");
     expect(prompt).toContain("score");
     expect(prompt).toContain("finalSummary");
+  });
+
+  test("builds the prompt from the editable prompt config", () => {
+    const prompt = buildEvaluationPrompt(validInput);
+
+    expect(prompt).toContain(topicEvaluationPromptConfig.roleInstruction);
+    expect(prompt).toContain(topicEvaluationPromptConfig.outputInstruction);
+    expect(prompt).toContain(topicEvaluationPromptConfig.editingGuidance[0]);
   });
 
   test("parses a valid model JSON report", () => {

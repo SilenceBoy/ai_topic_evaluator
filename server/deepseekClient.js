@@ -1,6 +1,7 @@
 import { buildEvaluationPrompt, parseEvaluationResponse, TopicEvaluationError } from "./topicEvaluation.js";
+import { noopLogger } from "./logger.js";
 
-export function createDeepSeekClient({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+export function createDeepSeekClient({ env = process.env, fetchImpl = globalThis.fetch, logger = noopLogger } = {}) {
   if (!env.DEEPSEEK_API_KEY) {
     throw new TopicEvaluationError("DEEPSEEK_API_KEY_MISSING", "请在 .env 中设置 DEEPSEEK_API_KEY");
   }
@@ -15,6 +16,13 @@ export function createDeepSeekClient({ env = process.env, fetchImpl = globalThis
   return {
     async evaluateTopic(input) {
       const prompt = buildEvaluationPrompt(input);
+      logger.info("model_input", {
+        baseUrl,
+        model,
+        prompt,
+        input,
+      });
+
       const response = await fetchImpl(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
         method: "POST",
         headers: {
@@ -41,6 +49,7 @@ export function createDeepSeekClient({ env = process.env, fetchImpl = globalThis
       });
 
       if (!response.ok) {
+        logger.error("model_error", { status: response.status });
         throw new TopicEvaluationError("DEEPSEEK_REQUEST_FAILED", "DeepSeek 请求失败", { status: response.status });
       }
 
@@ -50,9 +59,11 @@ export function createDeepSeekClient({ env = process.env, fetchImpl = globalThis
       const content = data?.choices?.[0]?.message?.content;
 
       if (!content) {
+        logger.error("model_error", { reason: "choices[0].message.content 为空" });
         throw new TopicEvaluationError("MODEL_JSON_INVALID", "模型返回不是合法 JSON", { reason: "choices[0].message.content 为空" });
       }
 
+      logger.info("model_output", { content });
       return parseEvaluationResponse(content);
     },
   };

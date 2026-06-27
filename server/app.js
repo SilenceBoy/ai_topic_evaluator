@@ -1,20 +1,25 @@
 import express from "express";
 import { createDeepSeekClient } from "./deepseekClient.js";
+import { noopLogger } from "./logger.js";
 import { TopicEvaluationError, validateTopicInput } from "./topicEvaluation.js";
 
-export function createApp({ deepSeekClient, env = process.env, staticDir } = {}) {
+export function createApp({ deepSeekClient, env = process.env, staticDir, logger = noopLogger } = {}) {
   const app = express();
   app.use(express.json({ limit: "64kb" }));
 
   app.post("/api/topic-evaluation", async (request, response) => {
     try {
       const input = validateTopicInput(request.body);
-      const client = deepSeekClient ?? getConfiguredClient(env);
+      logger.info("frontend_request", { input });
+
+      const client = deepSeekClient ?? getConfiguredClient(env, logger);
       const report = await client.evaluateTopic(input);
 
+      logger.info("frontend_response", { report });
       response.json({ report });
     } catch (error) {
       const { status, body } = toHttpError(error);
+      logger.error("frontend_error", { status, error: body.error });
       response.status(status).json(body);
     }
   });
@@ -26,12 +31,12 @@ export function createApp({ deepSeekClient, env = process.env, staticDir } = {})
   return app;
 }
 
-function getConfiguredClient(env) {
+function getConfiguredClient(env, logger) {
   if (!env.DEEPSEEK_API_KEY) {
     throw new TopicEvaluationError("DEEPSEEK_API_KEY_MISSING", "请在 .env 中设置 DEEPSEEK_API_KEY");
   }
 
-  return createDeepSeekClient({ env });
+  return createDeepSeekClient({ env, logger });
 }
 
 function toHttpError(error) {

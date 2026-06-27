@@ -136,3 +136,12 @@ DEEPSEEK_API_KEY=你的 key
 DEEPSEEK_BASE_URL=https://api.deepseek.com
 DEEPSEEK_MODEL=deepseek-chat
 ```
+
+---
+
+## 测试支持增强 TODO
+
+- [x] Stage A：启动/停止脚本，启动前自动清理占用端口
+- [x] Stage B：本地 `logs/` 目录与日期日志，记录前后端交互和三方模型输入输出
+- [x] Stage C：Prompt 提取为带注释的配置文件
+- [x] Stage D：更新开发说明、运行测试构建并提交

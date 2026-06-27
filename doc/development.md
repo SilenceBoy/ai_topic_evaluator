@@ -42,6 +42,26 @@ npm run dev
 
 前端开发服务器已配置 `/api` 代理到后端服务。
 
+带端口清理的本地启动：
+
+```bash
+npm run start:local
+```
+
+该脚本会先检查 `5173` 和 `8787` 是否被占用；如果被占用，会结束占用进程后重新启动前后端。
+
+停止本地服务：
+
+```bash
+npm run stop:local
+```
+
+如需临时调整端口清理范围：
+
+```bash
+PORTS="5173 8787 3000" npm run start:local
+```
+
 ## API
 
 `POST /api/topic-evaluation`
@@ -85,6 +105,41 @@ ai-topic-report-history
 ```
 
 本轮 MVP 不包含账号体系、云端历史、数据库、支付和部署。
+
+## 本地日志
+
+日志目录：
+
+```text
+logs/{YYYY-MM-DD}/app.log
+```
+
+当前记录的关键事件：
+
+- `server_started`：后端服务启动。
+- `frontend_request`：前端提交给后端的表单输入。
+- `frontend_response`：后端返回给前端的评估报告。
+- `frontend_error`：后端返回给前端的错误。
+- `model_input`：发给 DeepSeek 的模型、Prompt 和业务输入。
+- `model_output`：DeepSeek 返回的原始文本内容。
+- `model_error`：DeepSeek 请求或返回异常。
+
+日志为 JSON Lines 格式，便于后续用脚本筛选。`Authorization`、`apiKey`、`token`、`secret` 等敏感字段会被脱敏为 `[REDACTED]`。
+
+## Prompt 配置
+
+选题评估 Prompt 已提取到：
+
+```text
+server/prompts/topicEvaluationPrompt.js
+```
+
+文件中包含注释，常用修改点：
+
+- `roleInstruction`：调整模型角色和整体判断口径。
+- `editingGuidance`：调整评估偏好和业务策略。
+- `outputInstruction`：调整模型输出要求。
+- `outputSchema`：调整结构化 JSON 字段。修改字段名时，需要同步后端解析、测试和前端展示。
 
 ## 验证命令
 
