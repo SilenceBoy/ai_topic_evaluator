@@ -12,6 +12,7 @@ logs/
 
 # Dependencies
 node_modules/
+.npm-cache/
 .venv/
 venv/
 
@@ -20,6 +21,7 @@ dist/
 build/
 out/
 coverage/
+.playwright-mcp/
 
 # IDE
 .idea/
